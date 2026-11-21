@@ -25,14 +25,14 @@ final class MainFrame {
 
   private final JFrame frame;
   private final NodeInventoryService nodeInventoryService;
-  private final DiagnosticsDialog diagnosticsDialog;
+  private final DialogManager dialogManager;
   private final NodeTableModel tableModel = new NodeTableModel();
   private boolean darkTheme = true;
 
   @Inject
-  MainFrame(NodeInventoryService nodeInventoryService, DiagnosticsDialog diagnosticsDialog) {
+  MainFrame(NodeInventoryService nodeInventoryService, DialogManager dialogManager) {
     this.nodeInventoryService = nodeInventoryService;
-    this.diagnosticsDialog = diagnosticsDialog;
+    this.dialogManager = dialogManager;
     this.frame = new JFrame();
 
     initWindow();
@@ -41,15 +41,15 @@ final class MainFrame {
     reloadData();
   }
 
-  public void show() {
+  void show() {
     frame.setVisible(true);
   }
 
-  public void dispose() {
+  void dispose() {
     frame.dispose();
   }
 
-  public void addWindowListener(WindowAdapter listener) {
+  void addWindowListener(WindowAdapter listener) {
     frame.addWindowListener(listener);
   }
 
@@ -78,7 +78,7 @@ final class MainFrame {
 
     JMenu toolsMenu = new JMenu("Инструменты");
     JMenuItem diagnosticsItem = new JMenuItem("Сводка диагностики...");
-    diagnosticsItem.addActionListener(_ -> diagnosticsDialog.showDialog(frame));
+    diagnosticsItem.addActionListener(_ -> dialogManager.showDiagnostics(frame));
 
     JMenuItem toggleThemeItem = new JMenuItem("Переключить тему (Светлая / Тёмная)");
     toggleThemeItem.addActionListener(_ -> toggleTheme());
@@ -110,7 +110,7 @@ final class MainFrame {
     refreshBtn.addActionListener(_ -> reloadData());
 
     JButton diagBtn = new JButton("Диагностика...");
-    diagBtn.addActionListener(_ -> diagnosticsDialog.showDialog(frame));
+    diagBtn.addActionListener(_ -> dialogManager.showDiagnostics(frame));
 
     rootPanel.add(refreshBtn, "split 2, right");
     rootPanel.add(diagBtn);
