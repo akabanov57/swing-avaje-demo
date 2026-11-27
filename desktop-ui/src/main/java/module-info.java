@@ -5,6 +5,6 @@ module swing.avaje.demo.desktop.ui {
   requires jakarta.inject;
   requires java.datatransfer;
   requires java.desktop;
-  requires swing.avaje.demo.core;
+  requires swing.avaje.demo.core.api;
   provides io.avaje.inject.spi.InjectExtension with com.example.ui.UiModule;
 }

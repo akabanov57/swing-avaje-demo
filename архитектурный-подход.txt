@@ -1,0 +1,78 @@
+Да, архитектурный подход остаётся точно таким же: сервис доступа к БД делается синхронным, а асинхронностью управляет вызывающая сторона (в данном случае — код кнопки или экрана Swing).
+Более того, в Swing это правило критически важно из-за того, как устроен сам GUI.
+
+Почему в Swing всё так же
+
+В Swing весь интерфейс работает в одном единственном потоке — EDT (Event Dispatch Thread).
+• Если вызвать синхронный сервис прямо из слушателя кнопки (ActionListener), окно «зависнет» и перестанет перерисовываться до тех пор, пока база не ответит.
+• При этом сам ReportService не должен знать, что его вызывает Swing, консоль или веб-сервер Avaje Jex. Его задача — просто сходить в базу и вернуть данные.
+
+Как правильно вызывать синхронный сервис из Swing
+
+В Swing задача управления потоками лежит на UI-слое. Для этого есть два отличных способа:
+
+1. Классический SwingWorker (встроен в Java)
+
+Он специально создан для того, чтобы выполнить долгую задачу в фоне, а результат безопасно вернуть обратно в поток интерфейса (EDT):
+java
+button.addActionListener(e -> {
+  button.setEnabled(false); // Блокируем кнопку на время загрузки
+
+  new SwingWorker<ReportData, Void>() {
+    @Override
+    protected ReportData doInBackground() {
+      // Выполняется в фоновом потоке! Вызываем наш синхронный сервис:
+      return reportService.getHeavyReport(userId);
+    }
+
+    @Override
+    protected void done() {
+      // Снова выполняется в потоке интерфейса (EDT)!
+      try {
+        ReportData data = get();
+        updateTable(data); // Безопасно обновляем компоненты Swing
+      } catch (Exception ex) {
+        showErrorDialog(ex);
+      } finally {
+        button.setEnabled(true);
+      }
+    }
+  }.execute();
+});
+Use code with caution.
+
+2. Современный подход (Java 21+: Виртуальный поток + SwingUtilities.invokeLater)
+
+Если в проекте используется Java 21+, можно обойтись без громоздкого SwingWorker:
+java
+button.addActionListener(e -> {
+  button.setEnabled(false);
+
+  // Запускаем легкий виртуальный поток
+  Thread.startVirtualThread(() -> {
+    try {
+      // 1. Долгий синхронный вызов в фоне
+      ReportData data = reportService.getHeavyReport(userId);
+
+      // 2. Возвращаемся в поток GUI для обновления экрана
+      SwingUtilities.invokeLater(() -> {
+        updateTable(data);
+        button.setEnabled(true);
+      });
+    } catch (Exception ex) {
+      SwingUtilities.invokeLater(() -> {
+        showErrorDialog(ex);
+        button.setEnabled(true);
+      });
+    }
+  });
+});
+Use code with caution.
+
+Итог: единое правило для любого приложения
+
+Неважно, пишете вы сервер на Avaje Jex или десктоп на Swing:
+1. Бизнес-логика и БД всегда пишутся синхронно и линейно — их легко читать, тестировать и переиспользовать.
+2. Транспортный/UI-слой сам решает, как вызвать этот код: Jex уже находится в виртуальном потоке (вызывает напрямую), а Swing находится в потоке отрисовки (поэтому сам уводит вызов в фон).
+Хотите, разберем, как в Swing при таком подходе правильно реализовать отмену долгого запроса (например, если пользователь нажал кнопку «Отмена» или закрыл окно)?
+

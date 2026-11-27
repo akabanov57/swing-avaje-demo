@@ -13,3 +13,4 @@ plugins {
 rootProject.name = "swing-avaje-demo"
 include(":core")
 include(":desktop-ui")
+include(":core-api")

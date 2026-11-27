@@ -2,6 +2,7 @@ package com.example.ui;
 
 import com.example.core.model.SystemSummary;
 import com.example.core.service.DiagnosticsService;
+import io.avaje.inject.External;
 import io.avaje.inject.Prototype;
 import jakarta.inject.Inject;
 import java.awt.Dimension;
@@ -18,7 +19,7 @@ final class DiagnosticsDialog {
   private final DiagnosticsService diagnosticsService;
 
   @Inject
-  DiagnosticsDialog(DiagnosticsService diagnosticsService) {
+  DiagnosticsDialog(@External DiagnosticsService diagnosticsService) {
     this.diagnosticsService = diagnosticsService;
   }
 
@@ -34,10 +35,10 @@ final class DiagnosticsDialog {
     dialog.add(new JLabel("Ядро / Графика:"));
     dialog.add(createReadOnlyField(summary.kernelVersion()));
 
-    dialog.add(new JLabel("Активные соединения:"));
+    dialog.add(new JLabel("Активные потоки JVM:"));
     dialog.add(createReadOnlyField(String.valueOf(summary.activeConnections())));
 
-    dialog.add(new JLabel("Память (RAM):"));
+    dialog.add(new JLabel("Память (RAM) JVM:"));
     dialog.add(createReadOnlyField(
         String.format("%.1f ГБ / %.1f ГБ", summary.memoryUsedGb(), summary.memoryTotalGb())
     ));

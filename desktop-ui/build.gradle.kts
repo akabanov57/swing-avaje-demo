@@ -4,7 +4,8 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":core-api"))
+    runtimeOnly(project(":core"))
     // UI: FlatLaf & MiGLayout
     implementation("com.formdev:flatlaf:3.8")
     implementation("com.miglayout:miglayout-swing:11.5.2")
