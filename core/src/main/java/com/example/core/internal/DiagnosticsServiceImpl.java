@@ -2,14 +2,12 @@ package com.example.core.internal;
 
 import com.example.core.model.SystemSummary;
 import com.example.core.service.DiagnosticsService;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.OperatingSystemMXBean;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.concurrent.ExecutorService;
 
 @Singleton
 final class DiagnosticsServiceImpl implements DiagnosticsService {
@@ -21,12 +19,9 @@ final class DiagnosticsServiceImpl implements DiagnosticsService {
 
   @Override
   public SystemSummary fetchDiagnostics() {
-    // 1. Проверяем прерывание перед сбором сетевой информации
-    //checkInterrupted();
     String hostInfo = resolveHostEnvironment();
 
     // 2. Собираем информацию об ОС и архитектуре
-    //checkInterrupted();
     OperatingSystemMXBean osBean = ManagementFactory.getOperatingSystemMXBean();
     String osDetails = String.format(
         "%s %s (%s, ядра: %d)",
@@ -37,11 +32,9 @@ final class DiagnosticsServiceImpl implements DiagnosticsService {
     );
 
     // 3. Получаем количество активных потоков JVM (вместо фиктивных соединений)
-    //checkInterrupted();
     int activeThreads = ManagementFactory.getThreadMXBean().getThreadCount();
 
     // 4. Получаем реальное потребление памяти Heap + Non-Heap (или физической RAM через Sun MXBean)
-    //checkInterrupted();
     MemoryMXBean memoryBean = ManagementFactory.getMemoryMXBean();
     long usedBytes = memoryBean.getHeapMemoryUsage().getUsed()
         + memoryBean.getNonHeapMemoryUsage().getUsed();
