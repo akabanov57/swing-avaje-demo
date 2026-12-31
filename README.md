@@ -1,72 +1,71 @@
 # Swing + Avaje Inject Demo
 
-Демонстрационное мультимодульное десктоп-приложение на **Java 21+**, показывающее построение
-современного кроссплатформенного GUI (Linux, macOS) без зависимости от системных библиотек GTK 3 /
-GTK 4 и с прицелом на переиспользование бизнес-логики под Android.
+A demonstration multi-module desktop application on **Java 21+** showcasing how to build a
+modern cross-platform GUI (Linux, macOS) without dependencies on system GTK 3 /
+GTK 4 libraries, with an eye toward reusing business logic on Android.
 
 ---
-## Причины возникновения проекта
-Сложности поддержки JavaFX, долгий переход JavaFX на gtk4, если такой переход вообще может состоятся.
-Как следствие, поиск альтернатив.
+## Motivation
+Challenges in maintaining JavaFX and its prolonged transition to GTK 4—if such a transition happens at all—led to a search for alternatives.
 
 
-## Что демонстрируется в проекте
+## What Is Demonstrated in the Project
 
-### 1. Чистая многомодульная архитектура (`core-api` / `core` / `desktop-ui`)
+### 1. Clean Multi-Module Architecture (`core-api` / `core` / `desktop-ui`)
 
-* **`core-api`** — чистые контракты: модели данных (`record`) и интерфейсы сервисов без зависимостей
-  от DI-фреймворков или UI-тулкитов.
-* **`core`** — синхронная реализация бизнес-логики (включая сбор реальных системных метрик через
-  `java.lang.management`) и регистрация бинов через **Avaje Inject**. Подключается к UI-модулю
-  только в `runtimeOnly`, что ускоряет инкрементальную сборку и исключает утечку деталей реализации
-  в UI.
-* **`desktop-ui`** — графический интерфейс на базе **Swing**, **FlatLaf** и **MiGLayout**, зависящий
-  на этапе компиляции исключительно от `core-api`.
+* **`core-api`** — pure contracts: data models (`record`) and service interfaces with no dependencies
+  on DI frameworks or UI toolkits.
+* **`core`** — synchronous implementation of business logic (including gathering real system metrics via
+  `java.lang.management`) and bean registration using **Avaje Inject**. Attached to the UI module
+  strictly as `runtimeOnly`, which speeds up incremental builds and prevents implementation details from leaking
+  into the UI.
+* **`desktop-ui`** — a graphical user interface built on **Swing**, **FlatLaf**, and **MiGLayout**, depending
+  exclusively on `core-api` at compile time.
 
-### 2. Compile-Time Dependency Injection без рефлексии (Avaje Inject)
+### 2. Reflection-Free Compile-Time Dependency Injection (Avaje Inject)
 
-* **Генерация графа зависимостей во время компиляции** через `avaje-inject-generator` (нулевые
-  накладные расходы на сканирование classpath при старте).
-* **Межмодульное связывание** через `@InjectModule` в `package-info.java`.
-* **Ленивое создание UI-компонентов** с помощью `@Prototype` и `DialogManager`:
-    * Главное окно (`MainFrame`) создаётся строго в потоке диспетчеризации событий (**EDT**) уже
-      после инициализации темы `FlatLightLaf.setup()`.
-    * Диалоговые окна (`DiagnosticsDialog`) инстанцируются только в момент открытия и освобождаются
-      сборщиком мусора после закрытия.
-* **Корректный жизненный цикл контейнера:** закрытие `BeanScope` при завершении работы приложения
-  через `try-with-resources`, `CountDownLatch` и перехват системного меню macOS
+* **Compile-time dependency graph generation** via `avaje-inject-generator` (zero
+  classpath scanning overhead at startup).
+* **Cross-module wiring** using `@InjectModule` in `package-info.java`.
+* **Lazy creation of UI components** with `@Prototype` and `DialogManager`:
+    * The main window (`MainFrame`) is created strictly on the Event Dispatch Thread (**EDT**) only
+      after the `FlatLightLaf.setup()` theme has been initialized.
+    * Dialog windows (`DiagnosticsDialog`) are instantiated only when opened and are reclaimed
+      by the garbage collector after closing.
+* **Proper container lifecycle:** closing `BeanScope` on application shutdown
+  via `try-with-resources`, `CountDownLatch`, and macOS system menu interception
   (`Desktop.setQuitHandler`).
 
-### 3. Современный Swing без зависимости от GTK
+### 3. Modern Swing Without GTK Dependencies
 
-* **FlatLaf** — современная тема оформления (светлая и тёмная с переключением на лету), векторное
-  масштабирование (HiDPI / Retina) и интеграция с системной строкой меню macOS
-  (`apple.laf.useScreenMenuBar`). Отрисовка выполняется средствами Java2D, что полностью избавляет
-  от конфликтов версий GTK 3 / GTK 4 в современных дистрибутивах Linux.
-* **Композиция вместо наследования от `JFrame`** — `MainFrame` инкапсулирует `JFrame` внутри себя,
-  не загрязняя публичный API класса сотнями методов AWT/Swing.
-* **MiGLayout** — декларативная таблично-сеточная вёрстка с автоматической адаптацией отступов и
-  порядка кнопок под гайдлайны ОС.
+* **FlatLaf** — a modern look-and-feel (light and dark themes with on-the-fly switching), vector
+  scaling (HiDPI / Retina), and integration with the macOS system menu bar
+  (`apple.laf.useScreenMenuBar`). Rendering is performed via Java2D, completely eliminating
+  GTK 3 / GTK 4 version conflicts on modern Linux distributions.
+* **Composition over inheritance from `JFrame`** — `MainFrame` encapsulates `JFrame` internally
+  without polluting the class's public API with hundreds of AWT/Swing methods.
+* **MiGLayout** — declarative grid-based layout with automatic adaptation of spacing and
+  button ordering to OS guidelines.
 
-### 4. Неблокирующий UI на виртуальных потоках и кооперативная отмена
+### 4. Non-Blocking UI on Virtual Threads and Cooperative Cancellation
 
-* **Синхронный `core` + асинхронный вызов в UI:** сервисы остаются простыми и синхронными, а UI
-  запускает долгие операции в виртуальных потоках (`Thread.startVirtualThread`), возвращая результат
-  в EDT через `SwingUtilities.invokeLater`.
-* **Отмена долгих операций:** во время загрузки данных в таблице или сбора диагностики в диалоге
-  пользователь может нажать кнопку **«Отмена»** или закрыть окно — вызывается `Thread.interrupt()`,
-  а сервис корректно прерывает выполнение через проверку `Thread.currentThread().isInterrupted()` и
-  выброс `InterruptedException`.
+* **Synchronous `core` + asynchronous UI calls:** services remain simple and synchronous, while the UI
+  runs long-running operations on virtual threads (`Thread.startVirtualThread`) and returns results
+  to the EDT via `SwingUtilities.invokeLater`.
+* **Cancellation of long-running operations:** while data is loading in the table or diagnostics are being gathered in a dialog,
+  the user can click **Cancel** or close the window—`Thread.interrupt()` is triggered,
+  and the service cleanly aborts execution by checking `Thread.currentThread().isInterrupted()` and
+  throwing `InterruptedException`.
 
 ---
 
-## Структура проекта
+## Project Structure
 
 ```text
 swing-avaje-demo/
 ├── settings.gradle.kts
 ├── build.gradle.kts
-├── core-api/                       # Контракты (модели и интерфейсы сервисов)
+├── core-api/                       # Contracts (models and service interfaces)
 │   └── src/main/java/com/example/core/
 │       ├── model/
 │       │   ├── ServerNode.java
@@ -74,34 +73,34 @@ swing-avaje-demo/
 │       └── service/
 │           ├── NodeInventoryService.java
 │           └── DiagnosticsService.java
-├── core/                           # Реализации сервисов и DI-модуль CoreModule
+├── core/                           # Service implementations and CoreModule DI module
 │   └── src/main/java/com/example/core/
 │       └── service/
 │           ├── DefaultNodeInventoryService.java
 │           └── DefaultDiagnosticsService.java
-└── desktop-ui/                     # Десктопный интерфейс (Swing + FlatLaf + MiGLayout)
+└── desktop-ui/                     # Desktop UI (Swing + FlatLaf + MiGLayout)
     └── src/main/java/com/example/ui/
-        ├── AppLauncher.java        # Точка входа, управление EDT и жизненным циклом BeanScope
-        ├── DialogManager.java      # Ленивый запуск диалогов из DI-контейнера
-        ├── MainFrame.java          # Главное окно с меню, таблицей и отменой загрузки
-        ├── NodeTableModel.java     # Модель таблицы узлов
-        └── DiagnosticsDialog.java  # Модальный диалог с реальными метриками JVM/ОС
+        ├── AppLauncher.java        # Entry point, EDT management, and BeanScope lifecycle
+        ├── DialogManager.java      # Lazy dialog launching from the DI container
+        ├── MainFrame.java          # Main window with menu, table, and load cancellation
+        ├── NodeTableModel.java     # Table model for nodes
+        └── DiagnosticsDialog.java  # Modal dialog with real JVM/OS metrics
 ```
 
 ---
 
-## Требования и запуск
+## Requirements and Running
 
-* **JDK 21** или новее (используются `record`, `switch`-выражения и виртуальные потоки).
-* **Gradle 8.5+** (или встроенный Gradle Wrapper `./gradlew`).
+* **JDK 21** or newer (uses `record`, `switch` expressions, and virtual threads).
+* **Gradle 8.5+** (or the included Gradle Wrapper `./gradlew`).
 
-### Запуск из терминала
+### Running from the Terminal
 
 ```bash
 ./gradlew :desktop-ui:run
 ```
 
-### Сборка с очисткой (для перегенерации DI-модулей)
+### Clean Build (to regenerate DI modules)
 
 ```bash
 ./gradlew clean :desktop-ui:run
@@ -109,14 +108,14 @@ swing-avaje-demo/
 
 ---
 
-## Проверка сценариев в приложении
+## Testing Application Scenarios
 
-1. **Асинхронная загрузка и отмена в таблице:** при старте или нажатии кнопки **«Обновить»**
-   запускается фоновая загрузка списка узлов (3 секунды). Пока идёт загрузка, интерфейс остаётся
-   отзывчивым, а кнопка **«Отмена»** прерывает виртуальный поток.
-2. **Реальная диагностика и отмена при закрытии диалога:** в меню **Инструменты → Сводка
-   диагностики...** (или по кнопке **«Диагностика...»**) открывается диалог, который в фоне собирает
-   реальные данные о хосте, ОС, количестве потоков и памяти JVM. Закрытие диалога до завершения
-   сбора корректно прерывает фоновую задачу.
-3. **Переключение темы:** пункт меню **Инструменты → Переключить тему** мгновенно переключает
-   интерфейс между `FlatLightLaf` и `FlatDarkLaf`.
+1. **Asynchronous loading and cancellation in the table:** on startup or when clicking **Refresh**,
+   a background load of the node list (3 seconds) begins. While loading is in progress, the UI remains
+   responsive and the **Cancel** button interrupts the virtual thread.
+2. **Real diagnostics and cancellation upon closing the dialog:** selecting **Tools → Diagnostics
+   Summary...** from the menu (or clicking **Diagnostics...**) opens a dialog that collects
+   real data about the host, OS, thread count, and JVM memory in the background. Closing the dialog before collection finishes
+   cleanly interrupts the background task.
+3. **Theme switching:** the **Tools → Toggle Theme** menu item instantly switches
+   the interface between `FlatLightLaf` and `FlatDarkLaf`.

@@ -10,6 +10,13 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+gradle.projectsLoaded {
+    rootProject.allprojects {
+        group = "av.kavanov"
+        version = "1.0.0-SNAPSHOT"
+    }
+}
+
 rootProject.name = "swing-avaje-demo"
 include(":core")
 include(":desktop-ui")
